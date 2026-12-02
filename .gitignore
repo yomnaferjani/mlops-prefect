@@ -5,3 +5,8 @@ __pycache__/
 mlops-prefect-clone/
 .ipynb_checkpoints/
 uvicorn.log
+mlartifacts/
+mlflow.db
+venv/
+__pycache__/
+*.pyc
