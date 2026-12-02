@@ -15,9 +15,8 @@ from model_pipeline import (
     evaluate_model,
 )
 
-
 FILES = ["model_pipeline.py", "main.py", "pipeline_prefect.py"]
-MODEL_PATH = "classifier.joblib"  
+MODEL_PATH = "classifier.joblib"
 
 
 REPO_URL = "https://github.com/yomnaferjani/mlops-prefect.git"
@@ -89,13 +88,20 @@ def train_model_task(x_train, y_train):
 def save_model_task(model):
     save_model(model, MODEL_PATH)
 
+
 @task(name="Lancer l'API FastAPI")
 def run_fastapi():
     """Lance l'API FastAPI avec Uvicorn"""
     subprocess.run(
         [
-            sys.executable, "-m", "uvicorn", "app:app",
-            "--reload", "--host", "0.0.0.0", "--port", "8000",
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "app:app",
+            "--host",
+            "0.0.0.0",
+            "--port",
+            "8000",
         ],
         check=True,
     )
@@ -146,11 +152,9 @@ def evaluate_flow():
     evaluate_model_task(model, x_test, y_test)
 
 
-
-
 @flow(name="all")
 def all_flow():
-    
+
     install_dependencies()
     code_flow()
     x_train, x_test, y_train, y_test = prepare_data_task()  # <-- ADAPTE
