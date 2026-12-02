@@ -4,3 +4,4 @@ __pycache__/
 *.joblib
 mlops-prefect-clone/
 .ipynb_checkpoints/
+uvicorn.log

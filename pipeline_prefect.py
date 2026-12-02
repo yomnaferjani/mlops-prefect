@@ -89,6 +89,17 @@ def train_model_task(x_train, y_train):
 def save_model_task(model):
     save_model(model, MODEL_PATH)
 
+@task(name="Lancer l'API FastAPI")
+def run_fastapi():
+    """Lance l'API FastAPI avec Uvicorn"""
+    subprocess.run(
+        [
+            sys.executable, "-m", "uvicorn", "app:app",
+            "--reload", "--host", "0.0.0.0", "--port", "8000",
+        ],
+        check=True,
+    )
+
 
 @task(name="Charger le modèle")
 def load_model_task():
@@ -116,6 +127,11 @@ def code_flow():
     run_unit_tests()
 
 
+@flow(name="api")
+def api_flow():
+    run_fastapi()
+
+
 @flow(name="train")
 def train_flow():
     x_train, x_test, y_train, y_test = prepare_data_task()  # <-- ADAPTE
@@ -128,6 +144,8 @@ def evaluate_flow():
     model = load_model_task()
     _, x_test, _, y_test = prepare_data_task()  # <-- ADAPTE
     evaluate_model_task(model, x_test, y_test)
+
+
 
 
 @flow(name="all")
@@ -146,8 +164,9 @@ FLOWS = {
     "install": install_flow,
     "code": code_flow,
     "train": train_flow,
-    "entrainement": train_flow,  
+    "entrainement": train_flow,
     "evaluate": evaluate_flow,
+    "api": api_flow,
     "all": all_flow,
 }
 
