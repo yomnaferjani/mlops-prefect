@@ -6,15 +6,27 @@ Fonctions modulaires du pipeline ML (prédiction du churn bancaire).
 import os
 
 import joblib
+import mlflow
+import mlflow.sklearn
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (
     accuracy_score,
     classification_report,
     confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
 )
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder
+
+# Adresse du serveur MLflow (lancé avec : ./start_mlflow.sh)
+mlflow.set_tracking_uri("http://127.0.0.1:5000")
+
+# Nom de l'expérience (créée automatiquement si elle n'existe pas)
+mlflow.set_experiment("Churn_Prediction")
+
 
 TARGET = "Exited"
 COLUMNS_TO_DROP = ["RowNumber", "CustomerId", "Surname", "Geography"]
@@ -55,25 +67,51 @@ def prepare_data(csv_path="Churn_Modelling.csv", test_size=0.2, random_state=1):
 
 def train_model(x_train, y_train, n_estimators=100, random_state=42):
     """
-    Entraîne un modèle RandomForest.
+    Entraîne un modèle RandomForest et trace l'exécution dans MLflow.
 
     Returns:
         RandomForestClassifier: modèle entraîné.
     """
-    model = RandomForestClassifier(n_estimators=n_estimators, random_state=random_state)
-    model.fit(x_train, y_train)
+    with mlflow.start_run(run_name="training"):
+        model = RandomForestClassifier(
+            n_estimators=n_estimators, random_state=random_state
+        )
+        model.fit(x_train, y_train)
+
+        # Hyperparamètres
+        mlflow.log_param("model_type", "RandomForestClassifier")
+        mlflow.log_param("n_estimators", n_estimators)
+        mlflow.log_param("random_state", random_state)
+
+        # Métrique
+        mlflow.log_metric("train_accuracy", model.score(x_train, y_train))
+
+        # Modèle
+        mlflow.sklearn.log_model(
+            model,
+            name="model",
+            skops_trusted_types=["sklearn.tree._tree.Tree"],
+        )
+
+        # Artefact : le fichier du modèle sauvegardé
+        save_model(model)
+        mlflow.log_artifact("classifier.joblib")
+
     return model
 
 
 def evaluate_model(model, x_test, y_test):
     """
-    Évalue le modèle et affiche les métriques.
+    Évalue le modèle, affiche les métriques et les trace dans MLflow.
 
     Returns:
         dict: accuracy et matrice de confusion.
     """
     y_pred = model.predict(x_test)
     accuracy = accuracy_score(y_test, y_pred)
+    precision = precision_score(y_test, y_pred)
+    recall = recall_score(y_test, y_pred)
+    f1 = f1_score(y_test, y_pred)
     matrix = confusion_matrix(y_test, y_pred)
 
     print(f"Accuracy : {accuracy * 100:.2f} %")
@@ -81,6 +119,12 @@ def evaluate_model(model, x_test, y_test):
     print(matrix)
     print("Rapport de classification :")
     print(classification_report(y_test, y_pred))
+
+    with mlflow.start_run(run_name="evaluation"):
+        mlflow.log_metric("test_accuracy", accuracy)
+        mlflow.log_metric("test_precision", precision)
+        mlflow.log_metric("test_recall", recall)
+        mlflow.log_metric("test_f1", f1)
 
     return {"accuracy": accuracy, "confusion_matrix": matrix}
 
