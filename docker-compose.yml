@@ -1,0 +1,29 @@
+services:
+  api:
+    image: yomnaferjani/yomna_ferjani_4das8_mlops:latest
+    container_name: mlops_api
+    ports:
+      - "8000:8000"
+
+  ui:
+    build: ./ui
+    image: yomnaferjani/yomna_ferjani_4das8_mlops_ui:latest
+    container_name: mlops_ui
+    ports:
+      - "8501:8501"
+    environment:
+      - API_URL=http://api:8000/predict
+    depends_on:
+      - api
+
+  mlflow:
+    build: ./mlflow_server
+    image: yomnaferjani/yomna_ferjani_4das8_mlops_mlflow:latest
+    container_name: mlops_mlflow
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow_data:/mlflow
+
+volumes:
+  mlflow_data:

@@ -21,6 +21,10 @@ MODEL_PATH = "classifier.joblib"
 
 REPO_URL = "https://github.com/yomnaferjani/mlops-prefect.git"
 REPO_DIR = "mlops-prefect-clone"
+DOCKER_USER = "yomnaferjani"
+IMAGE_NAME = "yomna_ferjani_4das8_mlops"
+FULL_IMAGE = f"{DOCKER_USER}/{IMAGE_NAME}:latest"
+CONTAINER_NAME = "mlops_api"
 
 
 def run_cmd(cmd, check=True):
@@ -48,7 +52,7 @@ def clone_repo():
 
 @task(name="Installer les dépendances")
 def install_dependencies():
-    run_cmd([sys.executable, "-m", "pip", "install", "-r", "requirements.txt"])
+    run_cmd([sys.executable, "-m", "pip", "install", "-r", "requirements_full.txt"])
 
 
 @task(name="Formatage du code")
@@ -117,7 +121,35 @@ def evaluate_model_task(model, x_test, y_test):
     metrics = evaluate_model(model, x_test, y_test)
     get_run_logger().info("Résultats : %s", metrics)
     return metrics
+@task(name="Docker build", retries=1)
+def docker_build():
+    """Construit l'image et lui ajoute le tag Docker Hub."""
+    run_cmd(["docker", "build", "-t", IMAGE_NAME, "."])
+    run_cmd(["docker", "tag", IMAGE_NAME, FULL_IMAGE])
 
+
+@task(name="Docker push", retries=3, retry_delay_seconds=30)
+def docker_push():
+    """Envoie l'image sur Docker Hub (relance auto en cas de timeout réseau)."""
+    run_cmd(["docker", "push", FULL_IMAGE])
+
+
+@task(name="Docker run")
+def docker_run():
+    """Supprime l'ancien conteneur puis lance le nouveau."""
+    run_cmd(["docker", "rm", "-f", CONTAINER_NAME], check=False)
+    run_cmd(
+        [
+            "docker",
+            "run",
+            "-d",
+            "-p",
+            "8000:8000",
+            "--name",
+            CONTAINER_NAME,
+            FULL_IMAGE,
+        ]
+    )
 
 # ------------------------------------------------------------------ FLOWS
 @flow(name="install")
@@ -162,7 +194,12 @@ def all_flow():
     save_model_task(model)
     evaluate_model_task(model, x_test, y_test)
 
-
+@flow(name="cd")
+def cd_flow():
+    """Partie CD : build, push sur Docker Hub, puis lancement du conteneur."""
+    docker_build()
+    docker_push()
+    docker_run()
 # -------------------------------------------------------------------- CLI
 FLOWS = {
     "install": install_flow,
@@ -172,6 +209,7 @@ FLOWS = {
     "evaluate": evaluate_flow,
     "api": api_flow,
     "all": all_flow,
+    "cd": cd_flow,
 }
 
 if __name__ == "__main__":
